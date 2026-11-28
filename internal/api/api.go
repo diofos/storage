@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/anthdm/foreverstore/internal/node"
+	diofoswebdav "github.com/anthdm/foreverstore/internal/webdav"
 	"github.com/anthdm/foreverstore/web"
+	gwebdav "golang.org/x/net/webdav"
 )
 
 // getLocalLANIP retrieves the host's actual outbound IPv4 address on the local network (Ethernet / Wi-Fi).
@@ -55,6 +57,14 @@ func NewServer(n *node.Node) *Server {
 
 	mux := http.NewServeMux()
 	mux.Handle("/", web.Handler())
+	davFS := diofoswebdav.NewFS(n)
+	davHandler := &gwebdav.Handler{
+		Prefix:     "/dav",
+		FileSystem: davFS,
+		LockSystem: gwebdav.NewMemLS(),
+	}
+	mux.Handle("/dav/", davHandler)
+	mux.Handle("/dav", davHandler)
 	mux.HandleFunc("/api/v1/status", s.handleStatus)
 	mux.HandleFunc("/api/v1/nodes", s.handleNodes)
 	mux.HandleFunc("/api/v1/nodes/add", s.handleAddNode)
@@ -122,6 +132,12 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	lanIP := getLocalLANIP()
 	lanAddress := net.JoinHostPort(lanIP, port)
 
+	_, apiPort, err := net.SplitHostPort(s.node.Config.API.ListenAddress)
+	if err != nil || apiPort == "" {
+		apiPort = "8070"
+	}
+	webdavURL := fmt.Sprintf("http://%s:%s/dav/", lanIP, apiPort)
+
 	s.writeJSON(w, http.StatusOK, map[string]any{
 		"node_id":            s.node.Identity.NodeID,
 		"display_name":       s.node.Identity.DisplayName,
@@ -129,6 +145,8 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		"lan_ip":             lanIP,
 		"lan_address":        lanAddress,
 		"p2p_port":           port,
+		"api_port":           apiPort,
+		"webdav_url":         webdavURL,
 		"network_id":         s.node.Config.Mesh.NetworkID,
 		"uptime_seconds":     int64(time.Since(s.startTime).Seconds()),
 		"storage_used":       used,
@@ -322,17 +340,32 @@ func (s *Server) handleStorage(w http.ResponseWriter, r *http.Request) {
 
 	case http.MethodPost, http.MethodPatch:
 		var req struct {
-			MaxStorageGB int64 `json:"max_storage_gb"`
+			MaxStorageGB      int64 `json:"max_storage_gb"`
+			ReplicationFactor int   `json:"replication_factor"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.MaxStorageGB <= 0 {
-			s.writeError(w, http.StatusBadRequest, "valid max_storage_gb required (must be > 0)")
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			s.writeError(w, http.StatusBadRequest, "invalid JSON payload")
+			return
+		}
+		if req.MaxStorageGB <= 0 && req.ReplicationFactor <= 0 {
+			s.writeError(w, http.StatusBadRequest, "valid max_storage_gb or replication_factor required")
 			return
 		}
 
-		s.node.SetStorageQuotaGB(req.MaxStorageGB)
+		if req.MaxStorageGB > 0 {
+			s.node.SetStorageQuotaGB(req.MaxStorageGB)
+		}
+		if req.ReplicationFactor >= 1 && req.ReplicationFactor <= 5 {
+			s.node.Config.Storage.ReplicationFactor = req.ReplicationFactor
+		} else if req.ReplicationFactor != 0 {
+			s.writeError(w, http.StatusBadRequest, "replication_factor must be between 1 and 5")
+			return
+		}
+
 		s.writeJSON(w, http.StatusOK, map[string]any{
-			"message":        "storage quota updated successfully",
-			"max_storage_gb": req.MaxStorageGB,
+			"message":            "storage configuration updated successfully",
+			"max_storage_gb":     s.node.Config.Node.MaxStorageGB,
+			"replication_factor": s.node.Config.Storage.ReplicationFactor,
 		})
 
 	default:

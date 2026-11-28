@@ -633,6 +633,11 @@ func (n *Node) DownloadFile(fileID string, dst io.Writer) error {
 	return nil
 }
 
+// FetchChunk retrieves a chunk reader from the local store or a remote peer.
+func (n *Node) FetchChunk(chunkID string) (io.ReadCloser, error) {
+	return n.fetchChunk(chunkID)
+}
+
 func (n *Node) fetchChunk(chunkID string) (io.ReadCloser, error) {
 	// 1. Check local store
 	if n.Store.Has(chunkID) {

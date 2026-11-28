@@ -226,6 +226,16 @@ function renderHeader() {
 
     const footerNetEl = document.getElementById('footer-network-id');
     if (footerNetEl) footerNetEl.textContent = state.status.network_id || 'default-mesh';
+
+    const davUrl = state.status.webdav_url || `http://${state.status.lan_ip || '127.0.0.1'}:${state.status.api_port || '8070'}/dav/`;
+    const nasUrlEl = document.getElementById('nas-webdav-url');
+    const nasMacEl = document.getElementById('nas-mac-url');
+    const nasWinEl = document.getElementById('nas-win-cmd');
+    const nasLinuxEl = document.getElementById('nas-linux-cmd');
+    if (nasUrlEl) nasUrlEl.textContent = davUrl;
+    if (nasMacEl) nasMacEl.textContent = davUrl;
+    if (nasWinEl) nasWinEl.textContent = `net use Z: ${davUrl}`;
+    if (nasLinuxEl) nasLinuxEl.textContent = `sudo mount -t davfs ${davUrl} /mnt/diofos`;
   }
 
   // Nav badges
@@ -265,7 +275,10 @@ function renderDashboard() {
   if (usableEl) usableEl.textContent = formatBytes(state.storage.usable_capacity_bytes);
   if (usedEl) usedEl.textContent = `Used: ${formatBytes(state.storage.used_bytes)}`;
   if (rawEl) rawEl.textContent = `Raw: ${formatBytes(state.storage.raw_capacity_bytes)}`;
-  if (repBadge) repBadge.textContent = `${state.storage.replication_factor}x Redundancy`;
+  const repFactor = state.storage.replication_factor || 1;
+  if (repBadge) {
+    repBadge.textContent = repFactor === 1 ? '1x Pool (Max Space)' : `${repFactor}x Redundancy`;
+  }
 
   if (fillEl && state.storage.raw_capacity_bytes > 0) {
     const pct = Math.min(100, Math.round((state.storage.used_bytes / state.storage.raw_capacity_bytes) * 100));
@@ -542,7 +555,7 @@ function renderSettings() {
   const slider = document.getElementById('slider-storage-quota') || document.getElementById('setting-quota-slider');
   const sliderDisplay = document.getElementById('quota-display-value') || document.getElementById('setting-quota-display');
 
-  if (repInput) repInput.value = `${state.status.replication_factor || 2}x Replication`;
+  if (repInput) repInput.value = String(state.status.replication_factor || 1);
 
   if (slider && !slider.dataset.userTouched) {
     const gb = Math.round((state.status.storage_max || (10 * 1024 * 1024 * 1024)) / (1024 * 1024 * 1024));
@@ -915,6 +928,14 @@ function initEventListeners() {
   document.getElementById('btn-copy-lan-address')?.addEventListener('click', copyLANHandler);
   document.getElementById('btn-copy-modal-lan-address')?.addEventListener('click', copyLANHandler);
 
+  // Copy WebDAV NAS URL button
+  document.getElementById('btn-copy-webdav-url')?.addEventListener('click', () => {
+    const davUrl = state.status?.webdav_url || document.getElementById('nas-webdav-url')?.textContent;
+    if (davUrl) {
+      copyText(davUrl.trim(), 'WebDAV NAS URL copied! Paste into Finder or Explorer.');
+    }
+  });
+
   // Submit Connect Peer
   document.getElementById('btn-submit-connect-peer')?.addEventListener('click', async () => {
     const input = document.getElementById('input-peer-address');
@@ -976,6 +997,24 @@ function initEventListeners() {
       syncMeshState();
     } catch (err) {
       showToast(`Failed to update quota: ${err.message}`, 'error');
+    }
+  });
+
+  // Save Storage Mode / Replication Factor Button
+  document.getElementById('btn-save-rep-factor')?.addEventListener('click', async () => {
+    const repSelect = document.getElementById('setting-rep-factor');
+    if (!repSelect) return;
+    const rf = parseInt(repSelect.value, 10);
+    try {
+      await fetchAPI('/api/v1/storage', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ replication_factor: rf })
+      });
+      showToast(rf === 1 ? 'Storage mode set to 1x Pool (Maximum Capacity)' : `Storage mode set to ${rf}x Redundancy`, 'success');
+      syncMeshState();
+    } catch (err) {
+      showToast(`Failed to update storage mode: ${err.message}`, 'error');
     }
   });
 

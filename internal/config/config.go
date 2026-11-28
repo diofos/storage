@@ -52,7 +52,7 @@ func DefaultConfig(listenPort string) *Config {
 		},
 		Storage: StorageConfig{
 			ChunkSizeMB:       1, // 1MB default chunk size for fast testing & transfers
-			ReplicationFactor: 2,
+			ReplicationFactor: 1, // Default: pool mode (each chunk on 1 node = max usable space)
 		},
 		API: APIConfig{
 			Enabled:       true,

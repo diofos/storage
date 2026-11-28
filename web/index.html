@@ -250,8 +250,8 @@
           <!-- Usable Capacity Card -->
           <div class="metric-card metric-card-accent">
             <div class="card-header">
-              <span class="card-title">Resilient Volume</span>
-              <span class="badge badge-neutral" id="metric-rep-factor">2x Redundancy</span>
+              <span class="card-title">Pooled NAS Volume</span>
+              <span class="badge badge-neutral" id="metric-rep-factor">1x Pool</span>
             </div>
             <div class="metric-value-row">
               <div class="metric-big-number tabular-nums" id="metric-usable-cap">--</div>
@@ -339,6 +339,47 @@
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                 <span>Copy</span>
               </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mount as Network Drive (NAS / WebDAV) Banner -->
+        <div class="content-card" style="padding: var(--space-4) var(--space-5); margin-bottom: var(--space-5);">
+          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 14px;">
+            <div>
+              <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 2px;">
+                <span class="status-beacon beacon-active" style="color: var(--color-healthy);"></span>
+                <span style="font-weight: 600; font-size: 13px; color: var(--text-primary);">Mount as Network Drive (NAS / WebDAV)</span>
+                <span class="badge badge-healthy" style="font-size: 10px;">Zero-Install Native Mount</span>
+              </div>
+              <p style="margin: 0; font-size: 12px; color: var(--text-muted);">Access the pooled storage natively in macOS Finder, Windows Explorer, or Linux without extra software.</p>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <div style="background: var(--bg-inset); border: 1px solid var(--border-default); border-radius: var(--radius-sm); padding: 5px 12px; font-family: var(--font-mono); font-size: 13px; color: var(--color-healthy); font-weight: 600;" id="nas-webdav-url" class="tabular-nums">
+                http://127.0.0.1:8070/dav/
+              </div>
+              <button class="btn btn-secondary btn-sm" id="btn-copy-webdav-url" title="Copy WebDAV Mount URL">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                <span>Copy URL</span>
+              </button>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
+            <div style="background: var(--bg-inset); border: 1px solid var(--border-default); border-radius: var(--radius-sm); padding: 10px 12px;">
+              <div style="font-size: 11px; font-weight: 600; color: var(--text-primary); margin-bottom: 4px;">macOS (Finder)</div>
+              <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px;">Finder &rarr; Go &rarr; Connect to Server (&#8984;K)</div>
+              <code class="font-mono tabular-nums" style="font-size: 11px; color: var(--color-healthy); word-break: break-all;" id="nas-mac-url">http://127.0.0.1:8070/dav/</code>
+            </div>
+            <div style="background: var(--bg-inset); border: 1px solid var(--border-default); border-radius: var(--radius-sm); padding: 10px 12px;">
+              <div style="font-size: 11px; font-weight: 600; color: var(--text-primary); margin-bottom: 4px;">Windows (Explorer / CMD)</div>
+              <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px;">Map Network Drive or run in terminal:</div>
+              <code class="font-mono tabular-nums" style="font-size: 11px; color: var(--color-healthy); word-break: break-all;" id="nas-win-cmd">net use Z: http://127.0.0.1:8070/dav/</code>
+            </div>
+            <div style="background: var(--bg-inset); border: 1px solid var(--border-default); border-radius: var(--radius-sm); padding: 10px 12px;">
+              <div style="font-size: 11px; font-weight: 600; color: var(--text-primary); margin-bottom: 4px;">Linux (davfs2)</div>
+              <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px;">Mount directly to a local directory:</div>
+              <code class="font-mono tabular-nums" style="font-size: 11px; color: var(--color-healthy); word-break: break-all;" id="nas-linux-cmd">sudo mount -t davfs http://127.0.0.1:8070/dav/ /mnt/diofos</code>
             </div>
           </div>
         </div>
@@ -705,9 +746,16 @@
 
           <div class="settings-group">
             <div class="setting-item">
-              <label class="setting-label">Default Replication Factor</label>
-              <input type="text" id="setting-rep-factor" class="form-input tabular-nums font-mono" value="2 (default)" readonly>
-              <p class="setting-help">Number of redundant chunk copies distributed across independent physical machines</p>
+              <label class="setting-label">Storage Mode &amp; Replication Factor</label>
+              <div style="display: flex; gap: 8px;">
+                <select id="setting-rep-factor" class="form-input">
+                  <option value="1">1x Pool Mode — Maximum Usable Space (Default)</option>
+                  <option value="2">2x Redundant — Mirror Chunks Across 2 Nodes</option>
+                  <option value="3">3x High Availability — Mirror Across 3 Nodes</option>
+                </select>
+                <button class="btn btn-secondary btn-sm" id="btn-save-rep-factor">Apply Mode</button>
+              </div>
+              <p class="setting-help">Pool mode (1x) stripes chunks across nodes without duplication to maximize combined NAS capacity</p>
             </div>
 
             <div class="setting-item">

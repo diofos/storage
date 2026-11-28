@@ -22,7 +22,7 @@ func main() {
 		nameFlag        = flag.String("name", "", "Node display name")
 		peersFlag       = flag.String("peers", "", "Comma-separated list of bootstrap peers (e.g. 127.0.0.1:7001)")
 		maxGBFlag       = flag.Int64("max-gb", 10, "Maximum contributed storage in GB")
-		repFactorFlag   = flag.Int("replication", 2, "Default replication factor")
+		repFactorFlag   = flag.Int("replication", 1, "Default replication factor (1 = pool mode)")
 		chunkMBFlag     = flag.Int("chunk-mb", 1, "Chunk size in MB")
 		configPathFlag  = flag.String("config", "", "Path to JSON configuration file")
 	)
@@ -39,7 +39,7 @@ func main() {
 	} else {
 		cfg = config.DefaultConfig(*portFlag)
 		cfg.Node.ListenAddress = "0.0.0.0:" + *portFlag
-		cfg.API.ListenAddress = "127.0.0.1:" + *apiPortFlag
+		cfg.API.ListenAddress = "0.0.0.0:" + *apiPortFlag
 		if *dataDirFlag != "" {
 			cfg.Node.DataDirectory = *dataDirFlag
 		}
